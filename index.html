@@ -6863,19 +6863,21 @@ reg({
   P: { run: false, ev: [], reps: [], rests: [], t0: 0, end: 0, cfg: null },
   panel() {
     const patOpts = PATS.map((p, i) => `<option value="${i}">${p.n}</option>`).join('');
-    let rootOpts = ''; for (let m = 48; m <= 67; m++) rootOpts += `<option value="${m}" ${m === 60 ? 'selected' : ''}>${noteName(m)}</option>`;
+    let rootOpts = ''; for (let m = 41; m <= 79; m++) rootOpts += `<option value="${m}" ${m === 60 ? 'selected' : ''}>${noteName(m)}</option>`;
     const sv = k => { try { return (localStorage.getItem('v3d_' + k) || '').replace(/"/g, '&quot;'); } catch (e) { return ''; } };
     return `<h2>⑦ 발성 연습</h2>
     <div class="goal">자세·호흡·발성을 준비하고, 스케일에 맞춰 소리 내 봐요. 얼굴 모형이 입 모양을 보여 줘요.</div>
     <div class="row"><label>패턴</label><select id="pPat">${patOpts}</select></div>
     <div class="row"><label>모음</label><select id="pVow"><option value="a">아 (고정)</option><option value="e">에 (고정)</option><option value="i">이 (고정)</option><option value="o">오 (고정)</option><option value="u">우 (고정)</option><option value="cycle">아-에-이-오-우 돌려 부르기</option><option value="trill">립 트릴 (부르르)</option></select></div>
     <div class="row"><label>시작음</label><select id="pRoot">${rootOpts}</select></div>
-    <div class="row"><label>반복</label><select id="pReps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option><option>8</option></select><span style="color:#8ea2cc;font-size:13px">번 (반음씩 높여서)</span></div>
+    <div class="row"><label>반복</label><select id="pReps">${Array.from({length:20},(_,i)=>`<option ${i===2?'selected':''}>${i+1}</option>`).join('')}</select><span style="color:#8ea2cc;font-size:13px">번 (반음씩 이동)</span></div>
+    <div class="row"><label>방향</label><select id="pDir"><option value="up">상행 ↗ (반음씩 올라가기)</option><option value="down">하행 ↘ (반음씩 내려가기)</option><option value="updown">상행 ↗ 후 하행 ↘</option></select></div>
+    <div class="note" style="font-size:12px;margin-top:-4px">상행 후 하행: 반복 횟수만큼 올라갔다가 같은 횟수만큼 내려와요 (예: 20번 → 상행 20 + 하행 20).</div>
     <div class="row"><label>빠르기</label><input type="range" id="pBpm" min="50" max="140" value="100"><span id="pBpmV" style="width:62px">♩=100</span></div>
     <div class="row"><label>소리</label><select id="pSnd"><option value="voice">모음 소리(합성)</option><option value="piano">피아노 음</option><option value="both">둘 다</option></select></div>
     <div class="seg" id="pArt"><button data-a="leg" class="on">레가토 (부드럽게 연결)</button><button data-a="stac">스타카토 (짧게 끊어서)</button></div>
     <div class="seg"><button class="btn go big" id="pGo">▶ 시작</button></div>
-    <div class="tip">매 반복마다 <b>빰~ 화음</b>(으뜸화음)을 듣고 → <b>숨 마시기</b> → <b>스케일</b> → 쉬기 순서예요. 화음으로 음 높이를 잡고 시작해요!</div>
+    <div class="tip">매 반복마다 <b>빰~ 화음</b>(1박 반)을 듣고 → <b>반 박 쉬며 숨 마시기</b> → <b>스케일</b> → 쉬기 순서예요. 화음으로 음 높이를 잡고 시작해요!</div>
     <h3>체크하기 — 소리 내기 전 준비</h3>
     <div class="checks">
       <label><input type="checkbox">머리 정면</label><label><input type="checkbox">시선 처리</label>
@@ -6907,10 +6909,14 @@ reg({
     const spb = 60 / cfg.bpm, ev = [], rests = [], reps = [];
     let t = 0;
     let vi = 0; const pat = cfg.pat;
-    for (let r = 0; r < cfg.reps; r++) {
-      const root = cfg.root + r, cs = t;
-      ev.push({ s: t, d: 1 * spb, chord: true, ms: [root, root + 4, root + 7, root + 12], rep: r, sing: 1 * spb });
-      t += 1 * spb; rests.push({ s: t, e: t + 2 * spb, kind: 'inhale' }); t += 2 * spb;
+    const N = cfg.reps, roots = [];
+    if (cfg.dir === 'down') for (let i = 0; i < N; i++) roots.push(cfg.root - i);
+    else { for (let i = 0; i < N; i++) roots.push(cfg.root + i); if (cfg.dir === 'updown') for (let i = 0; i < N; i++) roots.push(cfg.root + N - 1 - i); }
+    const total = roots.length;
+    for (let r = 0; r < total; r++) {
+      const root = roots[r], cs = t;
+      ev.push({ s: t, d: 1.5 * spb, chord: true, ms: [root, root + 4, root + 7, root + 12], rep: r, sing: 1.5 * spb });
+      t += 1.5 * spb; rests.push({ s: t, e: t + 0.5 * spb, kind: 'inhale' }); t += 0.5 * spb;
       const ps = t;
       if (pat.glide) {
         for (let k = 0; k < pat.deg.length - 1; k++) {
@@ -6926,8 +6932,8 @@ reg({
           t += dur;
         });
       }
-      reps.push({ s: cs, ps, e: t, root });
-      rests.push({ s: t, e: t + 2 * spb, kind: r === cfg.reps - 1 ? 'end' : 'breath' }); t += 2 * spb;
+      reps.push({ s: cs, ps, e: t, root, dir: (cfg.dir === 'down' || (cfg.dir === 'updown' && r >= N)) ? '↘' : '↗' });
+      rests.push({ s: t, e: t + 2 * spb, kind: r === total - 1 ? 'end' : 'breath' }); t += 2 * spb;
     }
     return { ev, rests, reps, end: t };
   },
@@ -6935,7 +6941,7 @@ reg({
     const d = this, P = d.P, p = d.panelEl, $p = s => p.querySelector(s);
     stopAllSound();
     const cfg = {
-      pat: PATS[+$p('#pPat').value], vow: $p('#pVow').value, root: +$p('#pRoot').value, reps: +$p('#pReps').value,
+      pat: PATS[+$p('#pPat').value], vow: $p('#pVow').value, root: +$p('#pRoot').value, reps: +$p('#pReps').value, dir: $p('#pDir').value,
       bpm: +$p('#pBpm').value, snd: $p('#pSnd').value, stac: $p('#pArt .on').dataset.a === 'stac'
     };
     const c = audio(); const comp = d.compose(cfg);
@@ -6995,7 +7001,7 @@ reg({
       evs = P.ev.filter(e => e.rep === rep);
     } else {
       const pt = PATS[+(this.panelEl.querySelector('#pPat').value)], spb = 60 / +this.panelEl.querySelector('#pBpm').value;
-      let tt = 0; evs = [{ s: 0, d: 1 * spb, chord: true, ms: [root, root + 4, root + 7, root + 12] }]; tt = 3 * spb;
+      let tt = 0; evs = [{ s: 0, d: 1.5 * spb, chord: true, ms: [root, root + 4, root + 7, root + 12] }]; tt = 2 * spb;
       if (pt.glide) { for (let k = 0; k < pt.deg.length - 1; k++) { evs.push({ s: tt, d: pt.beats[k] * spb, m: root + pt.deg[k], m1: root + pt.deg[k + 1], glide: true, v: 'a' }); tt += pt.beats[k] * spb; } }
       else pt.deg.forEach((dg, k) => { evs.push({ s: tt, d: pt.beats[k] * spb, m: root + dg, v: 'a', deg: dg }); tt += pt.beats[k] * spb; });
       ws = -0.2; we = tt + 0.15;
@@ -7031,7 +7037,7 @@ reg({
     x.textAlign = 'left'; x.font = '13px "Malgun Gothic",sans-serif'; x.fillStyle = '#6fe3ff';
     x.fillText('◀ 들숨', padL, H - 16);
     x.fillStyle = '#8ea2cc'; x.textAlign = 'right';
-    x.fillText(P.run ? (rep + 1) + ' / ' + P.reps.length + '번째 · 시작음 ' + noteName(root) : '미리 보기 · 시작음 ' + noteName(root), W - padR, 14);
+    x.fillText(P.run ? P.reps[rep].dir + ' ' + (rep + 1) + ' / ' + P.reps.length + '번째 · 시작음 ' + noteName(root) : '미리 보기 · 시작음 ' + noteName(root), W - padR, 14);
     if (P.run) {
       const px = xx(clamp(now, ws, we)); x.strokeStyle = '#ffffff'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, padT - 6); x.lineTo(px, H - padB + 6); x.stroke(); x.lineWidth = 1;
       // 호흡 막대
